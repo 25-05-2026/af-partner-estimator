@@ -393,7 +393,7 @@
                 <button type="button" data-val="yes">Yes, full financials</button>
                 <button type="button" data-val="no">No, low doc</button>
               </div>
-              <div class="hint">Tax returns and financial statements. Some lenders only take renters, boarders or older vehicles with full financials.</div>
+              <div class="hint">Two years of tax returns, profit and loss, commitment schedule and balance sheet.</div>
             </div>
           </div>
 
@@ -684,14 +684,23 @@ function calc(term) {
   const f = FREQ[state.freq];
   const inAdv = S().inAdvance[state.loanType];
   let best = null;
-  const c0 = ctx;
-  RATES.tiers.filter(t => tierMatches(t, ctx)).forEach(t => {
-    const brokerage = Math.round(financed * (t.brokeragePct ?? S().brokeragePct[c0.loanType])) / 100;
-    const naf = financed + brokerage + S().establishmentFee + S().originationFee;
-    const residual = Math.round((S().residualBase === 'naf' ? naf : price) * residualPct) / 100;
-    const amount = repayment(naf, t.rate, term, f.perYear, residual, inAdv);
-    if (!best || amount < best.amount) best = { tier: t, brokerage, naf, residual, amount };
-  });
+  const pickBest = cx => {
+    let b = null;
+    RATES.tiers.filter(t => tierMatches(t, cx)).forEach(t => {
+      const brokerage = Math.round(financed * (t.brokeragePct ?? S().brokeragePct[cx.loanType])) / 100;
+      const naf = financed + brokerage + S().establishmentFee + S().originationFee;
+      const residual = Math.round((S().residualBase === 'naf' ? naf : price) * residualPct) / 100;
+      const amount = repayment(naf, t.rate, term, f.perYear, residual, inAdv);
+      if (!b || amount < b.amount) b = { tier: t, brokerage, naf, residual, amount };
+    });
+    return b;
+  };
+  best = pickBest(ctx);
+  // Commercial: if no low doc option fits, quote full doc pricing and say what the client will need (Michael, 2026-11-16)
+  if (!best && state.loanType === 'commercial' && state.financials !== 'yes') {
+    best = pickBest(Object.assign({}, ctx, { docTypes: ctx.docTypes.concat(['full_doc']) }));
+    if (best) out.warning = [out.warning, 'Low doc is not available for this profile, so this estimate uses full doc pricing. The client will need two years of full financials: tax returns, profit and loss, commitment schedule and balance sheet.'].filter(Boolean).join(' ');
+  }
   if (!best) return Object.assign(out, { status: 'refer', reason: 'Outside the lender parameters in this calculator' });
   return Object.assign(out, best, { count: Math.round(term / 12 * f.perYear) });
 }

@@ -185,6 +185,9 @@ for r in out:
             r['min_deposit_pct'] = 20
             r['partner_note'] = 'Likely requirement: a 20 to 30% deposit and an asset or mortgage statement as a reference.'
         cap_eot(r, 12)
+    if code == 'RS' and r['doc_type'] in ('low_doc', 'no_financials'):
+        # Resimac low doc (and Lite doc): 2 years ABN and GST registered (Michael, 2026-11-16)
+        r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
     if code == 'PP':
         # 2 years ABN, GST registered, EOT 15, no minimum score
         r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
