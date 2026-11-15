@@ -360,10 +360,23 @@
               </div>
             </div>
             <div class="field" data-req="gst">
-              <span class="label" id="lblGst">GST registered?</span>
-              <div class="seg" role="group" aria-labelledby="lblGst" data-key="gst">
-                <button type="button" data-val="yes">Yes</button>
-                <button type="button" data-val="no">No</button>
+              <label class="label" for="gst">How long has the business been GST registered?</label>
+              <select id="gst" data-key="gst">
+                <option value="">Select</option>
+                <option value="none">Not GST registered</option>
+                <option value="0">Under 1 month</option>
+                <option value="1">1 to 12 months</option>
+                <option value="12">1 to 2 years</option>
+                <option value="24">2 to 3 years</option>
+                <option value="36">3 years or more</option>
+              </select>
+            </div>
+            <div class="field" data-req="structure">
+              <span class="label" id="lblStruct">Business structure</span>
+              <div class="seg" role="group" aria-labelledby="lblStruct" data-key="structure">
+                <button type="button" data-val="sole_trader">Sole trader</button>
+                <button type="button" data-val="partnership">Partnership</button>
+                <button type="button" data-val="company">Company or trust</button>
               </div>
             </div>
             <div class="field" data-req="compCredit">
@@ -498,7 +511,7 @@ const LABELS = {
 };
 const REQUIRED = {
   consumer:   [['creditScore','Credit score'], ['residential','Residential status'], ['employment','Employment status'], ['jobMonths','Time in current job']],
-  commercial: [['creditScore','Credit score'], ['assetBacked','Asset backed'], ['gst','GST registered'], ['compCredit','Comparable credit'], ['abnMonths','ABN time running'], ['financials','Full financials or low doc']]
+  commercial: [['creditScore','Credit score'], ['assetBacked','Asset backed'], ['gst','GST registration'], ['structure','Business structure'], ['compCredit','Comparable credit'], ['abnMonths','ABN time running'], ['financials','Full financials or low doc']]
 };
 const THIS_YEAR = new Date().getFullYear();
 
@@ -528,7 +541,7 @@ let RATES = { settings: {}, tiers: [] };
 const S = () => RATES.settings;
 const state = {
   loanType: 'consumer', condition: '', fuel: '', year: '', term: 60, freq: 'monthly', residualPct: 0,
-  residential: '', employment: '', jobMonths: '', creditScore: '', comLiving: '', financials: '',
+  residential: '', employment: '', jobMonths: '', creditScore: '', comLiving: '', financials: '', structure: '',
   assetBacked: '', gst: '', compCredit: '', abnMonths: ''
 };
 let lastSaved = null;   // { sig, ref }
@@ -568,7 +581,7 @@ function normaliseRates(raw) {
     minDepositPct: num(t.min_deposit_pct),
     rate: num(t.rate), scoreMin: num(t.credit_score_min), scoreMax: num(t.credit_score_max),
     minTerm: num(t.min_term_months), docTypes: list(t.doc_type), brokeragePct: num(t.brokerage_pct),
-    note: String(t.partner_note || '').trim(),
+    note: String(t.partner_note || '').trim(), gstMonthsMin: num(t.gst_months_min), structure: list(t.structure),
     minLoan: num(t.min_loan), maxLoan: num(t.max_loan), maxTerm: num(t.max_term_months), maxResidualPct: num(t.max_residual_pct)
   }));
   const src = Array.isArray(raw.balloons) && raw.balloons.length ? raw.balloons : DEFAULT_BALLOONS;
@@ -644,6 +657,8 @@ function tierMatches(t, c) {
     if (t.gst !== null && t.gst !== (c.gst === 'yes')) return false;
     if (t.compCredit !== null && t.compCredit !== (c.compCredit === 'yes')) return false;
     if (t.abnMonthsMin !== null && c.abnMonths < t.abnMonthsMin) return false;
+    if (t.gstMonthsMin !== null && !(c.gstMonths >= t.gstMonthsMin)) return false;
+    if (t.structure.length && !t.structure.includes(c.structure)) return false;
   }
   return true;
 }
@@ -678,7 +693,9 @@ function calc(term) {
     loanType: state.loanType, condition: state.condition, fuel: state.fuel, age: vehicleAge(), term, financed, depositPct, residualPct,
     residential: state.loanType === 'commercial' ? (state.assetBacked === 'yes' ? 'owning' : state.comLiving) : state.residential,
     employment: state.employment, jobMonths: +state.jobMonths, score: scoreValue(),
-    assetBacked: state.assetBacked, gst: state.gst, compCredit: state.compCredit, abnMonths: +state.abnMonths,
+    assetBacked: state.assetBacked, gst: state.gst === 'none' ? 'no' : 'yes', gstMonths: state.gst === 'none' ? -1 : +state.gst,
+    structure: state.structure === 'partnership' ? 'sole_trader' : state.structure,   // lenders score partners like sole traders
+    compCredit: state.compCredit, abnMonths: +state.abnMonths,
     docTypes: state.loanType === 'commercial' && state.financials === 'yes' ? S().docTypes.concat(['full_doc']) : S().docTypes
   };
   const f = FREQ[state.freq];
@@ -970,7 +987,8 @@ function buildPayload(ref, action) {
     job_time: isCom ? '' : $('jobMonths').selectedOptions[0].text,
     asset_backed: isCom ? LABELS.yesno[state.assetBacked] : '',
     living_situation: isCom && state.assetBacked === 'no' ? LABELS.residential[state.comLiving] || '' : '',
-    gst_registered: isCom ? LABELS.yesno[state.gst] : '',
+    gst_registered: isCom ? $('gst').selectedOptions[0].text : '',
+    business_structure: isCom ? ({ sole_trader: 'Sole trader', partnership: 'Partnership', company: 'Company or trust' }[state.structure] || '') : '',
     comparable_credit: isCom ? LABELS.yesno[state.compCredit] : '',
     abn_time: isCom ? $('abnMonths').selectedOptions[0].text : '',
     financials: isCom ? ({ yes: 'Full financials', no: 'Low doc' }[state.financials] || '') : '',
@@ -1028,7 +1046,7 @@ document.querySelectorAll('.seg[data-key] button').forEach(b => b.addEventListen
   render();
 }));
 $('year').addEventListener('change', e => { state.year = e.target.value; touched = true; render(); });
-['jobMonths','abnMonths','creditScore'].forEach(id => $(id).addEventListener('change', e => { state[id] = e.target.value; touched = true; render(); }));
+['jobMonths','abnMonths','creditScore','gst'].forEach(id => $(id).addEventListener('change', e => { state[id] = e.target.value; touched = true; render(); }));
 $('resid').addEventListener('input', e => { state.residualPct = +e.target.value; render(); updateResidOut(); });
 function updateResidOut() {
   const r = calc(state.term);
@@ -1050,8 +1068,8 @@ $('printBtn').addEventListener('click', async () => {
   window.print();
 });
 $('resetBtn').addEventListener('click', () => {
-  Object.assign(state, { loanType: 'consumer', condition: '', fuel: '', year: '', term: 60, freq: 'monthly', residualPct: 0, residential: '', employment: '', jobMonths: '', creditScore: '', comLiving: '', financials: '', assetBacked: '', gst: '', compCredit: '', abnMonths: '' });
-  ['year','jobMonths','abnMonths','creditScore'].forEach(id => $(id).value = '');
+  Object.assign(state, { loanType: 'consumer', condition: '', fuel: '', year: '', term: 60, freq: 'monthly', residualPct: 0, residential: '', employment: '', jobMonths: '', creditScore: '', comLiving: '', financials: '', structure: '', assetBacked: '', gst: '', compCredit: '', abnMonths: '' });
+  ['year','jobMonths','abnMonths','creditScore','gst'].forEach(id => $(id).value = '');
   $('price').value = '0'; $('deposit').value = '0';
   touched = false; lastSaved = null; $('savedMsg').hidden = true; ACK = '';
   render(); updateResidOut();

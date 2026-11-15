@@ -17,7 +17,7 @@ CODES = {'RACV': 'RV', 'Latitude': 'LT', 'Westpac': 'WP', 'Angle': 'AN', 'Metro'
 PUBLIC = ['id', 'loan_type', 'condition', 'vehicle_age_min', 'vehicle_age_max', 'age_at_end_max',
           'credit_score_min', 'credit_score_max', 'residential', 'employment', 'job_months_min',
           'asset_backed', 'gst_registered', 'comparable_credit', 'abn_months_min', 'min_deposit_pct',
-          'min_loan', 'max_loan', 'min_term_months', 'max_term_months', 'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'partner_note', 'rate']
+          'min_loan', 'max_loan', 'min_term_months', 'max_term_months', 'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'partner_note', 'gst_months_min', 'structure', 'rate']
 MASTER = ['id', 'active', 'status_note', 'lender', 'product'] + PUBLIC[1:] + ['rate_basis', 'source', 'notes']
 
 # Lenders that price on their own risk grade with no credit score mapping: the cheapest grade would
@@ -185,10 +185,25 @@ for r in out:
             r['min_deposit_pct'] = 20
             r['partner_note'] = 'Likely requirement: a 20 to 30% deposit and an asset or mortgage statement as a reference.'
         cap_eot(r, 12)
+    if code == 'RS':
+        # Resimac customer tiers (card, 2026-11-16): minimum GST time; non property backed is renters only (no boarders);
+        # the +2% age loading starts at 16 years EOT, so unloaded rows stop at 15; score minimum is 50 higher for sole traders.
+        tier = r['product'].split(' - ')[0]
+        r['gst_months_min'] = {'PremiumPLUS': 36, 'Premium': 24, 'Standard': 12, 'Basic': 12}.get(tier, '')
+        if r['asset_backed'] == 'N':
+            r['residential'] = 'renting'
+        if str(r.get('age_at_end_max')) in ('16', '16.0'):
+            r['age_at_end_max'] = 15
+        r['structure'] = 'company'
     if code == 'RS' and r['doc_type'] in ('low_doc', 'no_financials'):
         # Resimac low doc (and Lite doc): 2 years ABN and GST registered (Michael, 2026-11-16)
         r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
+    if code == 'RS':
+        # Sole trader / partnership copy: same rate, Equifax minimum 50 points higher (made after all Resimac rules)
+        later.append(dict(r, id=r['id'] + 't', structure='sole_trader',
+                          credit_score_min=(num(r['credit_score_min']) or 0) + 50))
     if code == 'PP':
+        r['gst_months_min'] = 1   # GST registered at least 1 month
         # 2 years ABN, GST registered, EOT 15, no minimum score
         r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
         r['credit_score_min'] = ''
