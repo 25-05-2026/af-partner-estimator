@@ -332,7 +332,9 @@
               <label class="label" for="jobMonths">Time in current job</label>
               <select id="jobMonths" data-key="jobMonths">
                 <option value="">Select</option>
-                <option value="0">Under 3 months</option>
+                <option value="0">Under 1 month</option>
+                <option value="1">1 to 2 months</option>
+                <option value="2">2 to 3 months</option>
                 <option value="3">3 to 6 months</option>
                 <option value="6">6 to 12 months</option>
                 <option value="12">1 to 2 years</option>
@@ -376,7 +378,8 @@
               <label class="label" for="abnMonths">How long has the ABN been running?</label>
               <select id="abnMonths" data-key="abnMonths">
                 <option value="">Select</option>
-                <option value="0">Under 6 months</option>
+                <option value="0">Under 3 months</option>
+                <option value="3">3 to 6 months</option>
                 <option value="6">6 to 12 months</option>
                 <option value="12">1 to 2 years</option>
                 <option value="24">2 to 4 years</option>
@@ -565,6 +568,7 @@ function normaliseRates(raw) {
     minDepositPct: num(t.min_deposit_pct),
     rate: num(t.rate), scoreMin: num(t.credit_score_min), scoreMax: num(t.credit_score_max),
     minTerm: num(t.min_term_months), docTypes: list(t.doc_type), brokeragePct: num(t.brokerage_pct),
+    note: String(t.partner_note || '').trim(),
     minLoan: num(t.min_loan), maxLoan: num(t.max_loan), maxTerm: num(t.max_term_months), maxResidualPct: num(t.max_residual_pct)
   }));
   const src = Array.isArray(raw.balloons) && raw.balloons.length ? raw.balloons : DEFAULT_BALLOONS;
@@ -776,8 +780,9 @@ function render() {
   $('resEyebrow').textContent = `Estimated ${FREQ[state.freq].label.toLowerCase()} repayment`;
   $('resInfo').hidden = !(r.status === 'incomplete' || r.status === 'refer');
   $('resErr').hidden = r.status !== 'error';
-  $('resWarn').hidden = !(r.status === 'ok' && r.warning);
-  $('resWarn').textContent = r.warning || '';
+  const warnText = r.status === 'ok' ? [r.warning, r.tier && r.tier.note].filter(Boolean).join(' ') : '';
+  $('resWarn').hidden = !warnText;
+  $('resWarn').textContent = warnText;
   if (r.status === 'incomplete') $('resInfo').innerHTML = 'Answer these to see an estimate:<ul>' + r.missing.map(m => `<li>${esc(m)}</li>`).join('') + '</ul>';
   if (r.status === 'refer') $('resInfo').innerHTML = '<strong>Refer to our office for assessment.</strong> Submit the estimate and our team will assess it and come back with options.<br><span style="font-weight:500">' + esc(r.reason) + '.</span>';
   if (r.status === 'error') $('resErr').textContent = r.message;
@@ -966,6 +971,7 @@ function buildPayload(ref, action) {
     result: r.status === 'ok' ? 'Estimate shown' : 'Referred to office for assessment',
     refer_reason: r.status === 'refer' ? r.reason : '',
     profile_warning: r.status === 'ok' && r.warning ? r.warning : '',
+    lender_requirement: r.status === 'ok' && r.tier && r.tier.note ? r.tier.note : '',
     repayment: r.status === 'ok' ? Math.round(r.amount * 100) / 100 : '',
     indicative_rate: r.tier ? r.tier.rate : '',
     credit_score: $('creditScore').selectedOptions[0].text, credit_score_used: state.creditScore === '' ? '' : scoreValue(),

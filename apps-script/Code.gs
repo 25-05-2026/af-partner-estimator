@@ -23,14 +23,14 @@ const RATE_HEADERS = [
   'vehicle_age_min', 'vehicle_age_max', 'age_at_end_max', 'credit_score_min', 'credit_score_max',
   'residential', 'employment', 'job_months_min', 'asset_backed', 'gst_registered', 'comparable_credit',
   'abn_months_min', 'min_deposit_pct', 'min_loan', 'max_loan', 'min_term_months', 'max_term_months',
-  'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'rate', 'rate_basis', 'source', 'notes'
+  'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'partner_note', 'rate', 'rate_basis', 'source', 'notes'
 ];
 // Only these columns ever leave the Sheet. Lender, product, source and notes stay private.
 const PUBLIC_RATE_FIELDS = [
   'id', 'loan_type', 'condition', 'vehicle_age_min', 'vehicle_age_max', 'age_at_end_max',
   'credit_score_min', 'credit_score_max', 'residential', 'employment', 'job_months_min',
   'asset_backed', 'gst_registered', 'comparable_credit', 'abn_months_min', 'min_deposit_pct',
-  'min_loan', 'max_loan', 'min_term_months', 'max_term_months', 'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'rate'
+  'min_loan', 'max_loan', 'min_term_months', 'max_term_months', 'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'partner_note', 'rate'
 ];
 
 const QUOTE_HEADERS = [
@@ -39,7 +39,7 @@ const QUOTE_HEADERS = [
   'residential_status', 'employment_status', 'job_time',
   'asset_backed', 'living_situation', 'gst_registered', 'comparable_credit', 'abn_time', 'financials',
   'vehicle_price', 'deposit', 'amount_financed', 'term_months', 'frequency', 'residual_pct', 'residual_amount',
-  'credit_score', 'credit_score_used', 'result', 'refer_reason', 'profile_warning', 'repayment', 'indicative_rate', 'est_fee', 'origination_fee', 'brokerage_pct', 'brokerage', 'naf',
+  'credit_score', 'credit_score_used', 'result', 'refer_reason', 'profile_warning', 'lender_requirement', 'repayment', 'indicative_rate', 'est_fee', 'origination_fee', 'brokerage_pct', 'brokerage', 'naf',
   'matched_tier', 'matched_lender', 'rates_version', 'rates_updated', 'disclaimer_ack', 'page', 'user_agent'
 ];
 
@@ -142,6 +142,7 @@ function buildEmail_(d) {
       ['Result', v(d.result)],
       ['Refer reason', v(d.refer_reason)],
       ['Profile warning', v(d.profile_warning)],
+      ['Lender requirement', v(d.lender_requirement)],
       ['Repayment', d.repayment !== '' && d.repayment !== undefined ? `${money(d.repayment)} ${freq}` : ''],
       ['Indicative rate', v(d.indicative_rate) ? `${d.indicative_rate}% p.a.` : ''],
       ['Lender tier', [v(d.matched_lender), v(d.matched_tier)].filter(Boolean).join(', ')],

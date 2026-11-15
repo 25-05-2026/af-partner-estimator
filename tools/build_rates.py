@@ -17,7 +17,7 @@ CODES = {'RACV': 'RV', 'Latitude': 'LT', 'Westpac': 'WP', 'Angle': 'AN', 'Metro'
 PUBLIC = ['id', 'loan_type', 'condition', 'vehicle_age_min', 'vehicle_age_max', 'age_at_end_max',
           'credit_score_min', 'credit_score_max', 'residential', 'employment', 'job_months_min',
           'asset_backed', 'gst_registered', 'comparable_credit', 'abn_months_min', 'min_deposit_pct',
-          'min_loan', 'max_loan', 'min_term_months', 'max_term_months', 'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'rate']
+          'min_loan', 'max_loan', 'min_term_months', 'max_term_months', 'max_residual_pct', 'doc_type', 'fuel', 'brokerage_pct', 'partner_note', 'rate']
 MASTER = ['id', 'active', 'status_note', 'lender', 'product'] + PUBLIC[1:] + ['rate_basis', 'source', 'notes']
 
 # Lenders that price on their own risk grade with no credit score mapping: the cheapest grade would
@@ -137,6 +137,90 @@ for r in [x for x in out if x['id'].startswith('AN-') and x['status_note']]:
             **{k: e[k] for k in ('lender', 'condition', 'vehicle_age_min', 'vehicle_age_max', 'residential')},
             credit_score_min=lo, credit_score_max=hi, rate=round(float(r['rate']) + load, 2),
             rate_basis='card rate with estimated score loading')
+
+# ---- Lender credit policy (Michael, 2026-11-16) ----
+# These override the extracted card criteria. EOT = maximum vehicle age at the end of the loan.
+FTPT, CAS = ['full_time', 'part_time'], ['casual']
+ALLRES = ['buying', 'owning', 'renting', 'boarding']
+lst = lambda v: [x for x in str(v or '').split(',') if x]
+num = lambda v: None if str(v).strip() == '' else float(v)
+
+# partner_note is shown to partners: never name the lender in it.
+def expand(r, variants):
+    """Split a row into employment / living situation variants, each with its own minimum months in job."""
+    res0, emp0 = lst(r['residential']) or ALLRES, lst(r['employment']) or FTPT + CAS
+    made = []
+    for res, emp, job, note in variants:
+        rr, ee = [x for x in res0 if x in res], [x for x in emp0 if x in emp]
+        if not rr or not ee:
+            continue
+        v = dict(r)
+        v['residential'] = '' if set(rr) == set(ALLRES) else ','.join(rr)
+        v['employment'] = ','.join(ee)
+        v['job_months_min'] = job
+        if note:
+            v['partner_note'] = note
+        made.append(v)
+    if len(made) > 1:
+        for i, v in enumerate(made):
+            v['id'] = r['id'] + 'abcdefgh'[i]
+    return made
+
+def cap_eot(r, years):
+    cur = num(r.get('age_at_end_max', ''))
+    r['age_at_end_max'] = years if cur is None or cur > years else r['age_at_end_max']
+
+policy, later = [], []
+for r in out:
+    r.setdefault('partner_note', '')
+    code, lt = r['id'][:2], r['loan_type']
+    if r['active'] != 'Y':
+        policy.append(r)
+        continue
+    if code == 'MT':
+        # 2 years ABN and GST; non asset backed needs 20 to 30% deposit plus an asset or mortgage statement; EOT 12
+        r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
+        if r['asset_backed'] == 'N':
+            r['min_deposit_pct'] = 20
+            r['partner_note'] = 'Likely requirement: a 20 to 30% deposit and an asset or mortgage statement as a reference.'
+        cap_eot(r, 12)
+    if code == 'PP':
+        # 2 years ABN, GST registered, EOT 15, no minimum score
+        r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
+        r['credit_score_min'] = ''
+        cap_eot(r, 15)
+    if code == 'BF' and lt == 'commercial':
+        cap_eot(r, 20)
+        if r['doc_type'] == 'low_doc':
+            # Low doc normally 2 years ABN and GST, but 3 months ABN can be considered with bank statements
+            c = dict(r, id=r['id'] + 's', abn_months_min=3,
+                     partner_note='ABN under 2 years: bank statements required for assessment.')
+            later.append(c)
+    if code == 'BF' and lt == 'consumer':
+        if 'Tier 4 Consumer' in r['product'] and r['condition'] == 'used':
+            r['active'], r['status_note'] = 'N', 'Score 400 tier is new and demo only; older vehicles go through BFS Plus'
+            policy.append(r)
+            continue
+        policy += expand(r, [(ALLRES, FTPT, 0, ''), (ALLRES, CAS, 3, '')])
+        continue
+    if code == 'PL':
+        # Day 1 full or part time, 6 months casual, score 525+, applicant 21+, 12 month credit file
+        r['credit_score_min'] = max(525, num(r['credit_score_min']) or 0)
+        policy += expand(r, [(ALLRES, FTPT, 0, ''), (ALLRES, CAS, 6, '')])
+        continue
+    if code == 'LT':
+        cap_eot(r, 25)
+        if not r['employment']:
+            policy += expand(r, [(ALLRES, FTPT, 0, ''),
+                                 (ALLRES, CAS, 2, 'Bank statements required for casual employment.')])
+            continue
+    if code == 'RV':
+        # 1 month full or part time for owners, buyers and renters; boarders 3 months; casual 3 months
+        policy += expand(r, [(['buying', 'owning', 'renting'], FTPT, 1, ''), (['boarding'], FTPT, 3, ''),
+                             (ALLRES, CAS, 3, '')])
+        continue
+    policy.append(r)
+out = policy + later   # bank statement copies last, so the standard row wins a tie
 
 os.makedirs(os.path.join(ROOT, 'private'), exist_ok=True)
 with open(os.path.join(ROOT, 'private', 'rates-master.csv'), 'w', newline='', encoding='utf-8-sig') as f:
