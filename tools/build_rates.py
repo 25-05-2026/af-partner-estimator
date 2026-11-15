@@ -181,6 +181,7 @@ for r in out:
     if code == 'MT':
         # 2 years ABN and GST; non asset backed needs 20 to 30% deposit plus an asset or mortgage statement; EOT 12
         r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
+        r['gst_months_min'] = 24   # 2 years ABN and 2 years GST registration
         if r['asset_backed'] == 'N':
             r['min_deposit_pct'] = 20
             r['partner_note'] = 'Likely requirement: a 20 to 30% deposit and an asset or mortgage statement as a reference.'
@@ -211,8 +212,9 @@ for r in out:
     if code == 'BF' and lt == 'commercial':
         cap_eot(r, 20)
         if r['doc_type'] == 'low_doc':
+            r['gst_months_min'] = 24   # low doc: 2 years ABN and 2 years GST
             # Low doc normally 2 years ABN and GST, but 3 months ABN can be considered with bank statements
-            c = dict(r, id=r['id'] + 's', abn_months_min=3,
+            c = dict(r, id=r['id'] + 's', abn_months_min=3, gst_months_min='',
                      partner_note='ABN under 2 years: bank statements required for assessment.')
             later.append(c)
     if code == 'BF' and lt == 'consumer':
