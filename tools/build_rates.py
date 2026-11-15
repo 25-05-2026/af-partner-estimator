@@ -63,6 +63,7 @@ for r in rows:
         r['asset_backed'] = 'Y'
         r['vehicle_age_max'] = 5
         r['brokerage_pct'] = 3   # Westpac Xpress special caps brokerage at 3% (Michael: quote it at 3%)
+        r['abn_months_min'], r['gst_registered'] = 24, 'Y'   # 2 years ABN, GST registered (any length) (Michael, 2026-11-16)
     # Pepper tiers (Michael, 2026-11-12): A = asset backed, B = renter, C = boarder
     if code == 'PP':
         tier = 'A' if 'Tier A' in r['product'] else 'B' if 'Tier B' in r['product'] else 'C'
