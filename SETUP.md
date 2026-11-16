@@ -27,7 +27,7 @@ The `updated` date in Settings stamps itself when Rates is edited.
 ## Lender rate cards
 
 Rates come from the lenders' broker rate cards, extracted into rows (one row per rate cell) and built with
-`python -I tools/build_rates.py <folder of group_*.json>`. That writes:
+`python -I tools/build_rates.py private/sources` (the extracted lender rows live in private/sources, not published). That writes:
 
 - `private/rates-master.csv`: every row with lender, product, source page, notes and an `active` flag with
   the reason when a row is switched off. **Not published** (gitignored). Import it into the Rates tab of the
@@ -91,7 +91,7 @@ Each submitted estimate emails `notify_email` (set to milo@acquiredfinance.com b
 Sheet: AF Partner Estimator (owned by the Google account that deployed it). The web app URL is in
 `CONFIG.apiUrl` in index.html.
 
-- Update rates from a new build: `python -I tools/build_rates.py <folder>` then `python -I tools/push_rates.py`
+- Update rates from a new build: `python -I tools/build_rates.py private/sources` then `python -I tools/push_rates.py`
   (needs private/import.json with the url and the import_key from the Settings tab).
 - After changing Code.gs: paste it into Apps Script, save, then Deploy > Manage deployments > edit >
   Version: New version. This keeps the same URL.

@@ -272,7 +272,8 @@
             <span class="label" id="lblFuel">Fuel type</span>
             <div class="seg" role="group" aria-labelledby="lblFuel" data-key="fuel">
               <button type="button" data-val="ice">Petrol or diesel</button>
-              <button type="button" data-val="hybrid">Hybrid or plug-in</button>
+              <button type="button" data-val="hybrid">Hybrid</button>
+              <button type="button" data-val="phev">Plug-in hybrid</button>
               <button type="button" data-val="bev">Fully electric</button>
             </div>
             <div class="hint">Some lenders have sharper rates for electric and hybrid vehicles.</div>
@@ -980,7 +981,7 @@ function buildPayload(ref, action) {
     client_mobile: client().mobile, client_email: client().email, client_consent: client().consent ? 'Yes' : 'No',
     loan_type: LABELS.loanType[state.loanType],
     vehicle_condition: state.condition === 'new' ? 'New' : state.condition === 'used' ? 'Used or demo' : '',
-    vehicle_fuel: { ice: 'Petrol or diesel', hybrid: 'Hybrid or plug-in hybrid', bev: 'Fully electric' }[state.fuel] || '',
+    vehicle_fuel: { ice: 'Petrol or diesel', hybrid: 'Hybrid', phev: 'Plug-in hybrid', bev: 'Fully electric' }[state.fuel] || '',
     vehicle_year: state.year, vehicle_age_years: vehicleAge(), balloon_max_pct: balloonLimit(state.term),
     residential_status: isCom ? '' : LABELS.residential[state.residential] || '',
     employment_status: isCom ? '' : LABELS.employment[state.employment] || '',

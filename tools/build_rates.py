@@ -4,7 +4,7 @@ Input:  a folder of group_*.json files (rows in the extraction schema, see SETUP
 Output: private/rates-master.csv  every row with lender, product, source, notes and status (NOT published)
         rates.json                public feed: active rows only, criteria + rate, no lender details
 
-Usage: python -I tools/build_rates.py <folder with group_*.json>
+Usage: python -I tools/build_rates.py private/sources
 """
 import csv, glob, json, os, sys, datetime
 
@@ -56,9 +56,14 @@ for r in rows:
     r.setdefault('brokerage_pct', '')
     if code == 'RV':
         r['age_at_end_max'] = 20   # RACV: vehicle no older than 20 years at end of term (Michael, 2026-11-12)
-    if code == 'WP':
-        # Westpac Xpress (Michael, 2026-11-12): low doc product, asset backed only (no renters or boarders),
-        # vehicle 5 years or newer. Older vehicles, renters and boarders need Westpac full doc (no rate card yet).
+    if code == 'WP' and 'Standard Application' in r['product']:
+        # Westpac Standard Application = full doc (card 16 Nov 2026): older vehicles (to 10 years), renters and
+        # boarders accepted with full financials (Michael, 2026-11-12). Brokerage up to 4% (our default).
+        r['doc_type'] = 'full_doc'
+        r['abn_months_min'], r['gst_registered'] = 24, 'Y'
+    elif code == 'WP':
+        # Westpac DriveXpress (Michael, 2026-11-12): low doc product, asset backed only (no renters or boarders),
+        # vehicle 5 years or newer.
         r['doc_type'] = 'low_doc'
         r['asset_backed'] = 'Y'
         r['vehicle_age_max'] = 5
@@ -70,7 +75,7 @@ for r in rows:
         r['asset_backed'] = 'Y' if tier == 'A' else 'N'
         r['residential'] = {'A': '', 'B': 'renting', 'C': 'boarding'}[tier]
     if 'electric' in r['product'].lower():
-        r['fuel'] = 'hybrid,bev'   # Resimac EV pricing covers fully electric, hybrid and plug-in hybrid
+        r['fuel'] = 'hybrid,phev,bev'   # Resimac EV pricing covers fully electric, hybrid and plug-in hybrid
     note = status(code, r)
     r['status_note'] = note
     r['active'] = 'N' if note else 'Y'
@@ -90,15 +95,17 @@ for r in out:
         extra.append(e)
 out += extra
 
-# Metro (Michael, 2026-11-12) and Westpac (card): 1% p.a. off for fully electric vehicles.
+# Metro (Michael, 2026-11-12): 1% p.a. off for fully electric. Westpac DriveXpress (card 16 Nov 2026): battery electric
+# and plug-in hybrid 7.08%, i.e. 1% under the 8.08% dealer rate.
 extra = []
 for r in out:
-    if r['id'][:3] in ('MT-', 'WP-') and r['active'] == 'Y' and not r.get('fuel'):
+    is_wp_express = r['id'].startswith('WP-') and 'DriveXpress' in r['product']
+    if (r['id'].startswith('MT-') or is_wp_express) and r['active'] == 'Y' and not r.get('fuel'):
         code = r['id'][:2]
         e = dict(r)
         counters[code] += 1
         e['id'] = f"{code}-{counters[code]:03d}"
-        e['fuel'] = 'bev'
+        e['fuel'] = 'phev,bev' if code == 'WP' else 'bev'
         e['rate'] = round(float(r['rate']) - 1.0, 2)
         e['product'] = r['product'] + ' (electric vehicle discount 1%)'
         e['notes'] = ('EV discount 1% advised by Michael 2026-11-12, not on the card. ' if code == 'MT' else 'EV discount 1% per card. ') + r['notes']
