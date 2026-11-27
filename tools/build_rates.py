@@ -54,7 +54,8 @@ for r in rows:
     r['id'] = f'{code}-{counters[code]:03d}'
     r.setdefault('fuel', '')
     r.setdefault('brokerage_pct', '')
-    if r['loan_type'] == 'consumer':
+    if r['loan_type'] == 'consumer' or (code == 'BF' and 'maximum rate' in r.get('rate_basis', '')):
+        # BFS Plus commercial also quoted at its carded maximum (Michael, 2026-11-27).
         # AF keeps the full 2% margin on every consumer deal: never dial down (Michael, 2026-11-27).
         # BFS and Plenti consumer rows were extracted as card maximum less 2%, so put the card maximum back.
         m = re.search(r'maximum (?:customer )?rate (\d+(?:\.\d+)?)%', r.get('rate_basis', ''))
