@@ -6,7 +6,7 @@ Output: private/rates-master.csv  every row with lender, product, source, notes 
 
 Usage: python -I tools/build_rates.py private/sources
 """
-import csv, glob, json, os, sys, datetime
+import csv, glob, json, os, re, sys, datetime
 
 SRC = sys.argv[1]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +54,13 @@ for r in rows:
     r['id'] = f'{code}-{counters[code]:03d}'
     r.setdefault('fuel', '')
     r.setdefault('brokerage_pct', '')
+    if r['loan_type'] == 'consumer':
+        # AF keeps the full 2% margin on every consumer deal: never dial down (Michael, 2026-11-27).
+        # BFS and Plenti consumer rows were extracted as card maximum less 2%, so put the card maximum back.
+        m = re.search(r'maximum (?:customer )?rate (\d+(?:\.\d+)?)%', r.get('rate_basis', ''))
+        if m:
+            r['rate'] = float(m.group(1))
+            r['rate_basis'] = 'carded maximum rate (no dial down: AF keeps the 2% margin on consumer deals)'
     if code == 'RV':
         r['age_at_end_max'] = 20   # RACV: vehicle no older than 20 years at end of term (Michael, 2026-11-12)
     if code == 'WP' and 'Standard Application' in r['product']:
@@ -252,6 +259,11 @@ for r in out:
         continue
     policy.append(r)
 out = policy + later   # bank statement copies last, so the standard row wins a tie
+
+# Guard: no active consumer rate may be dialled down below the card (Michael, 2026-11-27)
+bad = [r['id'] for r in out if r['active'] == 'Y' and r['loan_type'] == 'consumer'
+       and re.search(r'dial down \(lowest|discount of up to|less up to|introducer discount', r.get('rate_basis', ''))]
+assert not bad, f'consumer rows still dialled down: {bad[:10]}'
 
 os.makedirs(os.path.join(ROOT, 'private'), exist_ok=True)
 with open(os.path.join(ROOT, 'private', 'rates-master.csv'), 'w', newline='', encoding='utf-8-sig') as f:

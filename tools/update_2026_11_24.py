@@ -59,14 +59,14 @@ for prof, (res, smin, smax, rates) in CARD.items():
                 credit_score_min=smin, credit_score_max=smax, residential=res, employment=emp, job_months_min=job,
                 asset_backed='', gst_registered='', comparable_credit='', abn_months_min='', min_deposit_pct='',
                 min_loan=5000, max_loan=50000 if tier3 else 250000, min_term_months=12, max_term_months=84,
-                max_residual_pct=0 if tier3 else '', doc_type='', rate=round(card_rate - 2, 2),
-                rate_basis=f'carded {card_rate}% less up to 2% dial down (lowest shown)',
+                max_residual_pct=0 if tier3 else '', doc_type='', rate=card_rate,
+                rate_basis=f'carded {card_rate}% (no dial down: AF keeps the 2% margin on consumer deals)',
                 partner_note='Bank statements required.' if tier3 else '', notes=common))
             if age_label.startswith('New'):
                 # MetroEco: 1% off new electric vehicles up to $91,661
                 rows.append(dict(rows[-1], condition='new', vehicle_age_min=0, vehicle_age_max=0, fuel='bev',
-                                 max_loan=min(rows[-1]['max_loan'], 91661), rate=round(card_rate - 3, 2),
+                                 max_loan=min(rows[-1]['max_loan'], 91661), rate=round(card_rate - 1, 2),
                                  product=rows[-1]['product'] + ', MetroEco electric 1% discount',
-                                 rate_basis=f'carded {card_rate}% less 1% MetroEco less up to 2% dial down (lowest shown)'))
+                                 rate_basis=f'carded {card_rate}% less 1% MetroEco (no dial down)'))
 save('group_e.json', rows)
 print('metro commercial', sum(r['lender'].startswith('Metro') for r in a), 'westpac', sum(r['lender'].startswith('Westpac') for r in d), 'metro consumer', len(rows))
