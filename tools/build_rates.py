@@ -11,7 +11,7 @@ import csv, glob, json, os, sys, datetime
 SRC = sys.argv[1]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-CODES = {'RACV': 'RV', 'Latitude': 'LT', 'Westpac': 'WP', 'Angle': 'AN', 'Metro': 'MT',
+CODES = {'RACV': 'RV', 'Latitude': 'LT', 'Westpac': 'WP', 'Angle': 'AN', 'Metro Consumer': 'MC', 'Metro': 'MT',
          'Pepper': 'PP', 'Resimac': 'RS', 'Branded': 'BF', 'Plenti': 'PL'}
 
 PUBLIC = ['id', 'loan_type', 'condition', 'vehicle_age_min', 'vehicle_age_max', 'age_at_end_max',
@@ -74,7 +74,7 @@ for r in rows:
         tier = 'A' if 'Tier A' in r['product'] else 'B' if 'Tier B' in r['product'] else 'C'
         r['asset_backed'] = 'Y' if tier == 'A' else 'N'
         r['residential'] = {'A': '', 'B': 'renting', 'C': 'boarding'}[tier]
-    if 'electric' in r['product'].lower():
+    if code == 'RS' and 'electric' in r['product'].lower():
         r['fuel'] = 'hybrid,phev,bev'   # Resimac EV pricing covers fully electric, hybrid and plug-in hybrid
     note = status(code, r)
     r['status_note'] = note
@@ -186,6 +186,9 @@ for r in out:
         policy.append(r)
         continue
     if code == 'MT':
+        # AF always gets 0.71% off Metro commercial carded rates (Michael, 2026-11-27)
+        r['rate'] = round(float(r['rate']) - 0.71, 2)
+        r['rate_basis'] = 'carded rate less AF 0.71% discount; ' + r.get('rate_basis', '')
         # 2 years ABN and GST; non asset backed needs 20 to 30% deposit plus an asset or mortgage statement; EOT 12
         r['abn_months_min'], r['gst_registered'] = max(24, num(r['abn_months_min']) or 0), 'Y'
         r['gst_months_min'] = 24   # 2 years ABN and 2 years GST registration
